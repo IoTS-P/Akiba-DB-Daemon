@@ -1231,7 +1231,9 @@ object AgentOps {
             val toolCallArgs: String? = null,   // JSON string
             val toolResult: String? = null,
             val tokenCount: Int? = null,
-            val inputTokenCount: Int? = null
+            val inputTokenCount: Int? = null,
+            /** The model's reasoning before it answered; kept for the reader, never replayed. */
+            val thinking: String? = null
         )
 
         data class Request(
@@ -1264,8 +1266,8 @@ object AgentOps {
 
                 val insertSql = """
                     INSERT INTO agent_messages
-                    (session_id, message_index, role, content, tool_call_id, tool_name, tool_call_args, tool_result, token_count, input_token_count)
-                    VALUES (?::uuid, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?)
+                    (session_id, message_index, role, content, tool_call_id, tool_name, tool_call_args, tool_result, token_count, input_token_count, thinking)
+                    VALUES (?::uuid, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?)
                 """.trimIndent()
 
                 conn.prepareStatement(insertSql).use { ps ->
@@ -1280,6 +1282,7 @@ object AgentOps {
                         ps.setString(8, msg.toolResult)
                         if (msg.tokenCount != null) ps.setInt(9, msg.tokenCount) else ps.setNull(9, java.sql.Types.INTEGER)
                         if (msg.inputTokenCount != null) ps.setInt(10, msg.inputTokenCount) else ps.setNull(10, java.sql.Types.INTEGER)
+                        ps.setString(11, msg.thinking)
                         ps.addBatch()
                     }
                     ps.executeBatch()
@@ -1325,7 +1328,7 @@ object AgentOps {
             fa.session.useDb { conn ->
                 conn.prepareStatement(
                     "SELECT message_id, message_index, role, content, tool_call_id, tool_name, " +
-                    "tool_call_args, tool_result, token_count, input_token_count, created_at " +
+                    "tool_call_args, tool_result, token_count, input_token_count, thinking, created_at " +
                     "FROM agent_messages WHERE session_id = ?::uuid AND message_index >= ? " +
                     "ORDER BY message_index ASC LIMIT ?"
                 ).use { ps ->
@@ -1345,6 +1348,7 @@ object AgentOps {
                             "toolResult" to rs.getString("tool_result"),
                             "tokenCount" to rs.getObject("token_count"),
                             "inputTokenCount" to rs.getObject("input_token_count"),
+                            "thinking" to rs.getString("thinking"),
                             "createdAt" to rs.getString("created_at")
                         ))
                     }

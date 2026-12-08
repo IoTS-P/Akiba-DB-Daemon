@@ -119,8 +119,12 @@ CREATE TABLE IF NOT EXISTS agent_messages (
     tool_result         TEXT,                          -- text result returned by the tool
     token_count         INTEGER,                       -- optional output token usage for this message
     input_token_count   INTEGER,                       -- optional input token usage for the LLM call that produced this message
+    thinking            TEXT,                          -- the model's reasoning before it answered, kept for the reader
     created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Databases created before the reasoning column existed get it here, before the checks.
+ALTER TABLE agent_messages ADD COLUMN IF NOT EXISTS thinking TEXT;
 
 SELECT assert_column_type('public', 'agent_messages', 'message_id',        'int8');
 SELECT assert_column_type('public', 'agent_messages', 'session_id',        'uuid');
@@ -133,6 +137,7 @@ SELECT assert_column_type('public', 'agent_messages', 'tool_call_args',    'json
 SELECT assert_column_type('public', 'agent_messages', 'tool_result',       'text');
 SELECT assert_column_type('public', 'agent_messages', 'token_count',       'int4');
 SELECT assert_column_type('public', 'agent_messages', 'input_token_count', 'int4');
+SELECT assert_column_type('public', 'agent_messages', 'thinking',          'text');
 SELECT assert_column_type('public', 'agent_messages', 'created_at',        'timestamptz');
 
 CREATE INDEX IF NOT EXISTS idx_agent_messages_session ON agent_messages(session_id, message_index);
