@@ -229,22 +229,25 @@ object ScriptOps {
                        code_size = COALESCE(?, code_size),
                        language = COALESCE(?, language),
                        save_result = COALESCE(?, save_result),
-                       max_output_size = LEAST(COALESCE(?, ?), ?)
+                       max_output_size = LEAST(COALESCE(?, max_output_size), ?)
                     WHERE id = ?
                     """.trimIndent()
                 ).use { ps ->
                     ps.setString(1, req.name)
                     ps.setString(2, req.description)
                     ps.setString(3, req.code)
-                    ps.setInt(4, req.code?.toByteArray()?.size ?: 0)
+                    // A field the request does not carry has to arrive as SQL NULL. Sending a
+                    // placeholder instead — 0, or `true` — is indistinguishable from a value,
+                    // so renaming a script used to reset its size and its result size limit.
+                    if (req.code == null) ps.setNull(4, java.sql.Types.INTEGER)
+                    else ps.setInt(4, req.code.toByteArray().size)
                     ps.setString(5, req.language)
-                    ps.setBoolean(6, req.saveResult ?: true)
-                    ps.setLong(7, req.maxOutputSize ?: 0)
-                    // LEAST(COALESCE(?, ?), ?) takes three: the request value, the default and
-                    // the ceiling. The id is the tenth parameter, not the ninth.
+                    if (req.saveResult == null) ps.setNull(6, java.sql.Types.BOOLEAN)
+                    else ps.setBoolean(6, req.saveResult)
+                    if (req.maxOutputSize == null) ps.setNull(7, java.sql.Types.BIGINT)
+                    else ps.setLong(7, req.maxOutputSize)
                     ps.setLong(8, 10737418240L) // MAX_OUTPUT_SIZE = 10GB
-                    ps.setLong(9, 10737418240L)
-                    ps.setInt(10, req.scriptId)
+                    ps.setInt(9, req.scriptId)
                     ps.executeUpdate()
                 }
             }
