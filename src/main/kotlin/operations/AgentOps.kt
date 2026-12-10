@@ -171,7 +171,7 @@ object AgentOps {
                     "SELECT session_id, session_name, status, binary_id, module_name, " +
                     "model_name, project_name, current_program, current_program_id, program_ids, workflow_id, " +
                     "created_at, updated_at, resumed_at, completed_at, transcript, " +
-                    "parent_session_id, lifecycle, runtime_state, closing_reason " +
+                    "parent_session_id, lifecycle, runtime_state, closing_reason, profile_id " +
                     "FROM agent_sessions WHERE session_id = ?::uuid"
                 ).use { ps ->
                     ps.setString(1, sessionId)
@@ -188,6 +188,8 @@ object AgentOps {
                             "currentProgram" to rs.getString("current_program"),
                             "currentProgramId" to rs.getUUIDStr("current_program_id"),
                             "programIds" to rs.getUuidArray("program_ids"),
+                            // Null means the built-in default profile.
+                            "profileId" to rs.getUUIDStr("profile_id"),
                             "workflowId" to rs.getString("workflow_id"),
                             "createdAt" to rs.getString("created_at"),
                             "updatedAt" to rs.getString("updated_at"),
@@ -539,7 +541,8 @@ object AgentOps {
             val modelName: String? = null,
             val transcript: String? = null,
             val programName: String? = null,
-            val programId: String? = null
+            val programId: String? = null,
+            val profileId: String? = null
         )
 
         override suspend fun handle(ctx: RouteContext): Any? {
@@ -561,6 +564,7 @@ object AgentOps {
             req.modelName?.let { sets.add("model_name = ?"); params.add(it) }
             req.transcript?.let { sets.add("transcript = ?"); params.add(it) }
             req.programName?.let { sets.add("current_program = ?"); params.add(it) }
+            req.profileId?.let { sets.add("profile_id = ?::uuid"); params.add(it) }
             req.programId?.let {
                 sets.add("current_program_id = ?::uuid"); params.add(it)
                 // Accumulate: a conversation may work on several programs over time.

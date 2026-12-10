@@ -5,6 +5,7 @@ import io.ktor.server.response.respond
 import io.ktor.server.routing.*
 import org.iotsplab.akiba.dbDaemon.operations.AgentOps
 import org.iotsplab.akiba.dbDaemon.operations.ArtifactOps
+import org.iotsplab.akiba.dbDaemon.operations.AssetOps
 import org.iotsplab.akiba.dbDaemon.operations.Backups
 import org.iotsplab.akiba.dbDaemon.operations.Controls
 import org.iotsplab.akiba.dbDaemon.operations.Insertions
@@ -102,6 +103,12 @@ object RouteRegistry {
         ArtifactOps.GetArtifact,
         ArtifactOps.ListArtifacts,
         ArtifactOps.DeleteArtifact,
+
+        // Agent assets: prompts, iterations, hooks, templates, profiles
+        AssetOps.SaveAsset,
+        AssetOps.ListAssets,
+        AssetOps.GetAsset,
+        AssetOps.DeleteAsset,
 
         // Script routes
         ScriptOps.CreateScript,

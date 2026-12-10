@@ -478,3 +478,44 @@ CREATE INDEX IF NOT EXISTS idx_artifacts_owner_name
     ON agent_artifacts(owner_session_id, name, version DESC);
 CREATE INDEX IF NOT EXISTS idx_artifacts_public
     ON agent_artifacts(is_public) WHERE is_public = true;
+
+
+-- ----------------------------------------------------------
+-- agent_assets: what an agent is assembled from
+--
+-- Prompts, iteration strategies, hooks, sub-agent templates, and the profiles that
+-- reference them. One table, because they share a lifecycle: written here, referenced by a
+-- profile, exported and imported as a unit. A profile keeps its references in `meta`, so
+-- its meaning is visible in one row.
+-- ----------------------------------------------------------
+CREATE TABLE IF NOT EXISTS agent_assets (
+    asset_id    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    owner       TEXT NOT NULL DEFAULT 'akiba',
+    kind        TEXT NOT NULL
+                  CHECK (kind IN ('profile', 'prompt', 'strategy', 'harness', 'template')),
+    name        TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    body        TEXT NOT NULL DEFAULT '',
+    meta        JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+SELECT assert_column_type('public', 'agent_assets', 'asset_id',    'uuid');
+SELECT assert_column_type('public', 'agent_assets', 'owner',       'text');
+SELECT assert_column_type('public', 'agent_assets', 'kind',        'text');
+SELECT assert_column_type('public', 'agent_assets', 'name',        'text');
+SELECT assert_column_type('public', 'agent_assets', 'description', 'text');
+SELECT assert_column_type('public', 'agent_assets', 'body',        'text');
+SELECT assert_column_type('public', 'agent_assets', 'meta',        'jsonb');
+SELECT assert_column_type('public', 'agent_assets', 'updated_at',  'timestamptz');
+
+-- Saving by name replaces rather than duplicates: one asset per (owner, kind, name).
+CREATE UNIQUE INDEX IF NOT EXISTS idx_agent_assets_name
+    ON agent_assets(owner, kind, name);
+CREATE INDEX IF NOT EXISTS idx_agent_assets_kind
+    ON agent_assets(owner, kind, updated_at DESC);
+
+-- Which profile a conversation runs on; null means the built-in default.
+ALTER TABLE agent_sessions ADD COLUMN IF NOT EXISTS profile_id UUID;
+SELECT assert_column_type('public', 'agent_sessions', 'profile_id', 'uuid');
