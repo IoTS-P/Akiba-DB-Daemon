@@ -564,7 +564,11 @@ object AgentOps {
             req.modelName?.let { sets.add("model_name = ?"); params.add(it) }
             req.transcript?.let { sets.add("transcript = ?"); params.add(it) }
             req.programName?.let { sets.add("current_program = ?"); params.add(it) }
-            req.profileId?.let { sets.add("profile_id = ?::uuid"); params.add(it) }
+            req.profileId?.let { value ->
+                // Empty means "back to the built-in default"; null means "leave it as it is".
+                if (value.isBlank()) sets.add("profile_id = NULL")
+                else { sets.add("profile_id = ?::uuid"); params.add(value) }
+            }
             req.programId?.let {
                 sets.add("current_program_id = ?::uuid"); params.add(it)
                 // Accumulate: a conversation may work on several programs over time.
