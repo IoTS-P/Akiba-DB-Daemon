@@ -112,11 +112,11 @@ CREATE TABLE IF NOT EXISTS agent_messages (
                             ON DELETE CASCADE ON UPDATE CASCADE,
     message_index       INTEGER NOT NULL,              -- ordinal position within the session
     role                TEXT NOT NULL CHECK (role IN ('system','user','assistant','tool')),
-    content             TEXT,                          -- main text content (nullable for tool calls)
+    content             TEXT,                          -- main text content (tool rows: a short reference to the saved output file)
     tool_call_id        TEXT,                          -- correlates a tool response to its call
     tool_name           TEXT,                          -- the name of the tool that was invoked
     tool_call_args      JSONB,                         -- arguments passed to the tool (JSON)
-    tool_result         TEXT,                          -- text result returned by the tool
+    tool_result         TEXT,                          -- tool output reference: '[tool output saved to <path>]'; full text lives in the file
     token_count         INTEGER,                       -- optional output token usage for this message
     input_token_count   INTEGER,                       -- optional input token usage for the LLM call that produced this message
     thinking            TEXT,                          -- the model's reasoning before it answered, kept for the reader
@@ -159,7 +159,7 @@ CREATE TABLE IF NOT EXISTS agent_memories (
     scope           TEXT NOT NULL DEFAULT 'session' -- session | binary | global
                         CHECK (scope IN ('session','binary','global')),
     key             TEXT,                          -- optional structured key for lookup
-    content         TEXT NOT NULL,
+    content         TEXT NOT NULL,                  -- output file path for file* rows; legacy rows keep the snapshot text
     importance      REAL DEFAULT 0.5,              -- 0.0 – 1.0 relevance score
     metadata        JSONB,                         -- arbitrary extra data
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -196,12 +196,12 @@ CREATE TABLE IF NOT EXISTS agent_tool_calls (
     tool_name              TEXT NOT NULL,
     tool_args              JSONB,                         -- arguments as JSON
     result_uuid            UUID,                          -- FK-like pointer to agent_tool_call_results.result_uuid
-    result_summary         TEXT,                          -- truncated result for audit
-    result_original_bytes  INTEGER,
-    result_stored_bytes    INTEGER,
-    result_truncated       BOOLEAN,
+    result_summary         TEXT,                          -- output file path (file* policies); legacy rows keep a truncated result
+    result_original_bytes  INTEGER,                       -- bytes of the tool's full output
+    result_stored_bytes    INTEGER,                       -- bytes written to the output file (head 300 KiB + tail 700 KiB max)
+    result_truncated       BOOLEAN,                       -- true when the output exceeded the file limit and the middle was dropped
     result_sha256          TEXT,
-    storage_policy         TEXT,
+    storage_policy         TEXT,                          -- file | file_head_tail_1000kb (current); full | head_tail_100kb (legacy snapshots)
     success                BOOLEAN NOT NULL DEFAULT true,
     duration_ms            BIGINT,                        -- wall-clock duration in milliseconds
     created_at             TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -240,11 +240,11 @@ CREATE TABLE IF NOT EXISTS agent_tool_call_results (
     tool_name       TEXT NOT NULL,
     tool_args       JSONB,
     content         TEXT NOT NULL,
-    original_bytes  INTEGER NOT NULL,
-    stored_bytes    INTEGER NOT NULL,
-    truncated       BOOLEAN NOT NULL DEFAULT false,
+    original_bytes  INTEGER NOT NULL,                -- bytes of the tool's full output
+    stored_bytes    INTEGER NOT NULL,                -- bytes written to the output file
+    truncated       BOOLEAN NOT NULL DEFAULT false, -- true when the output exceeded the file limit
     sha256          TEXT,
-    storage_policy  TEXT NOT NULL DEFAULT 'full',
+    storage_policy  TEXT NOT NULL DEFAULT 'full',   -- file | file_head_tail_1000kb (current); full (legacy)
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
