@@ -1,5 +1,7 @@
 package org.iotsplab.akiba.dbDaemon.operations
 
+import com.fasterxml.jackson.databind.DeserializationFeature
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import io.ktor.http.HttpStatusCode
 import org.iotsplab.akiba.dbDaemon.AbstractPostRoute
 import org.iotsplab.akiba.dbDaemon.RouteContext
@@ -30,13 +32,21 @@ object ArtifactOps {
     //  Helpers
     // ============================================================
 
+    private val jsonMapper = jacksonObjectMapper()
+        .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+
     private fun setJsonb(ps: java.sql.PreparedStatement, index: Int, json: String?) {
         if (json == null) {
             ps.setNull(index, java.sql.Types.OTHER)
         } else {
+            val value = if (json.isNotBlank() && runCatching { jsonMapper.readTree(json) }.isSuccess) {
+                json
+            } else {
+                jsonMapper.writeValueAsString(mapOf("invalidJson" to true, "raw" to json))
+            }
             val pg = PGobject()
             pg.type = "jsonb"
-            pg.value = json
+            pg.value = value
             ps.setObject(index, pg)
         }
     }

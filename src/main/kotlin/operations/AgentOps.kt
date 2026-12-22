@@ -1,5 +1,7 @@
 package org.iotsplab.akiba.dbDaemon.operations
 
+import com.fasterxml.jackson.databind.DeserializationFeature
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import io.ktor.http.HttpStatusCode
 import org.iotsplab.akiba.dbDaemon.AbstractPostRoute
 import org.iotsplab.akiba.dbDaemon.DatabaseDaemon.Companion.globalLogger
@@ -25,14 +27,29 @@ object AgentOps {
     //  Helper utilities
     // ============================================================
 
-    /** Set a JSONB parameter on a PreparedStatement using PGobject. */
+    private val jsonMapper = jacksonObjectMapper()
+        .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+
+    /**
+     * Set a JSONB parameter on a PreparedStatement using PGobject.
+     *
+     * Tool arguments come from model text and can occasionally be malformed (or be a plain
+     * string instead of an object). PostgreSQL rejects the whole statement in that case,
+     * turning one bad tool call into a 500 that aborts the turn; keep the raw text inside a
+     * valid JSON object so the transcript still records what happened.
+     */
     private fun setJsonb(ps: java.sql.PreparedStatement, index: Int, json: String?) {
         if (json == null) {
             ps.setNull(index, java.sql.Types.OTHER)
         } else {
+            val value = if (json.isNotBlank() && runCatching { jsonMapper.readTree(json) }.isSuccess) {
+                json
+            } else {
+                jsonMapper.writeValueAsString(mapOf("invalidJson" to true, "raw" to json))
+            }
             val pgObj = PGobject()
             pgObj.type = "jsonb"
-            pgObj.value = json
+            pgObj.value = value
             ps.setObject(index, pgObj)
         }
     }
