@@ -119,12 +119,14 @@ CREATE TABLE IF NOT EXISTS agent_messages (
     tool_result         TEXT,                          -- tool output reference: '[tool output saved to <path>]'; full text lives in the file
     token_count         INTEGER,                       -- optional output token usage for this message
     input_token_count   INTEGER,                       -- optional input token usage for the LLM call that produced this message
+    cached_input_token_count INTEGER,                  -- optional cached prompt tokens reported for that call
     thinking            TEXT,                          -- the model's reasoning before it answered, kept for the reader
     created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- Databases created before the reasoning column existed get it here, before the checks.
+-- Databases created before the reasoning/cache columns existed get them here, before the checks.
 ALTER TABLE agent_messages ADD COLUMN IF NOT EXISTS thinking TEXT;
+ALTER TABLE agent_messages ADD COLUMN IF NOT EXISTS cached_input_token_count INTEGER;
 
 SELECT assert_column_type('public', 'agent_messages', 'message_id',        'int8');
 SELECT assert_column_type('public', 'agent_messages', 'session_id',        'uuid');
@@ -137,6 +139,7 @@ SELECT assert_column_type('public', 'agent_messages', 'tool_call_args',    'json
 SELECT assert_column_type('public', 'agent_messages', 'tool_result',       'text');
 SELECT assert_column_type('public', 'agent_messages', 'token_count',       'int4');
 SELECT assert_column_type('public', 'agent_messages', 'input_token_count', 'int4');
+SELECT assert_column_type('public', 'agent_messages', 'cached_input_token_count', 'int4');
 SELECT assert_column_type('public', 'agent_messages', 'thinking',          'text');
 SELECT assert_column_type('public', 'agent_messages', 'created_at',        'timestamptz');
 
